@@ -205,7 +205,7 @@ input[type="range"] { width: 100%; accent-color: var(--crema); margin: 2px 0; }
 .check input { accent-color: var(--crema); width: 16px; height: 16px; }
 .seg { display: flex; flex-wrap: wrap; gap: 4px; }
 .seg-btn { flex: 1 1 auto; border: 1px solid var(--line-2); background: transparent; border-radius: 8px; padding: 6px 8px; font-size: .84rem; cursor: pointer; color: var(--fg-2); }
-.seg-btn[aria-checked="true"] { background: var(--crema); border-color: var(--crema); color: var(--on-crema); }
+.seg-btn[aria-checked="true"], .seg-btn[aria-pressed="true"] { background: var(--crema); border-color: var(--crema); color: var(--on-crema); }
 .roast-row { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
 .roast-sw { aspect-ratio: 1; max-width: 100%; border-radius: 50%; border: 2px solid transparent; background: radial-gradient(circle at 35% 30%, color-mix(in srgb, var(--sw) 70%, #fff) 0%, var(--sw) 45%, color-mix(in srgb, var(--sw) 70%, #000) 100%); cursor: pointer; position: relative; }
 .roast-sw span { position: absolute; inset: auto 0 -20px; font-size: .64rem; color: var(--muted); white-space: nowrap; text-align: center; }
@@ -243,10 +243,29 @@ input[type="range"] { width: 100%; accent-color: var(--crema); margin: 2px 0; }
 .stage-body { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, .95fr); gap: 18px; align-items: center; }
 .stage-svg { background: radial-gradient(ellipse at 50% 60%, var(--panel-2), transparent 70%); border-radius: 12px; }
 .stage-svg svg { width: 100%; height: auto; max-height: 380px; display: block; }
+#view-switch { width: max-content; max-width: 100%; margin: 0 auto 6px; }
+#view-switch[hidden], #lcd[hidden], #psd[hidden], #btn-lens[hidden], #btn-cut[hidden], .s3-note[hidden] { display: none; }
+#btn-lens { position: absolute; left: 7px; top: 7px; width: var(--lens, 110px); height: var(--lens, 110px); border: 0; border-radius: 50%; background: none; cursor: zoom-in; z-index: 1; }
+.s3-btn { position: absolute; left: 8px; bottom: 6px; z-index: 1; font: .74rem var(--font-body); padding: 4px 11px; border-radius: 999px; border: 1px solid var(--line-2); background: var(--panel); color: var(--muted); cursor: pointer; }
+.s3-btn[aria-pressed="true"] { border-color: var(--crema); color: var(--crema-2); }
+.s3-note { position: absolute; right: 8px; top: 8px; font: .74rem var(--font-mono); padding: 3px 9px; border-radius: 6px; background: var(--lcd); color: var(--lcd-fg); pointer-events: none; }
+.s3-note.off { display: none; }
+.timeline.off { opacity: .35; }
+.psd-chart { width: 100%; height: auto; display: block; margin: 2px 0 8px; }
+.psd-chart .p-area { fill: var(--lcd-fg); opacity: .16; } .psd-chart .p-fines { fill: #e5b456; opacity: .6; } .psd-chart .p-line { fill: none; stroke: var(--lcd-fg); stroke-width: 1.6; }
+.psd-chart .p-range { fill: var(--lcd-fg); opacity: .07; } .psd-chart .p-d50 { stroke: var(--lcd-fg); stroke-dasharray: 3 3; opacity: .7; } .psd-chart .p-tick { fill: var(--lcd-dim); font: 11px var(--font-mono); }
+#psd dt { text-transform: none; letter-spacing: .06em; }
+#stage-3d canvas { border-radius: 12px; }
+.grind-more .seg { margin-bottom: 10px; }
+.grind-more .hint { margin: 0; }
+.psd-fit { margin: 10px 0 0; font-size: .78rem; line-height: 1.6; color: var(--lcd-dim); }
+.grind-more { margin: 4px 0 14px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 10px; }
+.grind-more summary { cursor: pointer; font-size: .9rem; color: var(--fg-2); }
+.grind-more[open] summary { margin-bottom: 8px; }
 #stage-3d { position: relative; width: 100%; aspect-ratio: 320 / 340; max-height: 380px; cursor: grab; }
 #stage-3d:active { cursor: grabbing; }
 #stage-3d canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
-#stage-3d::after { content: "拖曳可旋轉"; position: absolute; right: 8px; bottom: 6px; font: .7rem var(--font-mono); color: var(--faint); pointer-events: none; }
+#stage-3d::after { content: "拖曳可旋轉"; position: absolute; right: 8px; bottom: 8px; font: .7rem var(--font-mono); color: var(--muted); background: var(--panel); border-radius: 6px; padding: 1px 7px; opacity: .85; pointer-events: none; }
 #btn-3d[aria-pressed="false"] { opacity: .7; }
 .gear-art img { display: block; width: 100%; height: 200px; object-fit: contain; }
 .lcd { background: var(--lcd); border-radius: 12px; padding: 14px 16px; color: var(--lcd-fg); font-family: var(--font-mono); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .05), inset 0 10px 30px rgba(0, 0, 0, .35); }

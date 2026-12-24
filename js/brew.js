@@ -17,6 +17,7 @@
       method: { family: m.family, phys, kAdj: m.kAdj || 1 },
       dose: state.dose, water: state.water, temp: state.temp, grind: state.grind,
       grindSplit: state.grindSplit || null, grinder: state.grinder, waterProfile: state.waterProfile,
+      sift: state.sift, rpm: state.rpm, beanTemp: state.beanTemp,
       roast: state.roast, restDays: state.restDays, beanSol: bean.sol || 1
     };
     const stirs = (state.stirs || []).map(t => ({ t, type: 'stir' }));
@@ -264,7 +265,8 @@
     }
     const maxT = { v60: 240, origami: 210, kalita: 270, chemex: 330, orea: 180, phin: 420, switch: 270 }[m.id];
     if (maxT && r.time > maxT) list.push({ sev: 'warn', title: '下水太慢', text: `總時間 ${fmtTime(r.time)}，超過這支濾杯常見的 ${fmtTime(maxT)}。細粉堵住濾紙時萃取會不均。`,
-      fix: state.grinder === 'blade' || state.grinder === 'conical' ? { label: '換平刀磨豆機（細粉更少）', apply: st => { st.grinder = 'flat'; } } : grindFix(60) });
+      fix: r.fines > 0.12 && (state.sift || 'none') === 'none' && state.grinder === 'flat' ? { label: '篩掉細粉', apply: st => { st.sift = 'fines'; } }
+        : state.grinder === 'blade' || state.grinder === 'conical' ? { label: '換平刀磨豆機（細粉更少）', apply: st => { st.grinder = 'flat'; } } : grindFix(60) });
     if (state.grinder === 'blade') list.push({ sev: 'bad', title: '顆粒大小不均', text: '刀片式磨豆機會同時產生粉塵和大顆粒：細粉過萃、粗粒萃取不足，杯子裡同時有苦和酸。', fix: { label: '換成錐刀磨豆機', apply: st => { st.grinder = 'conical'; } } });
     if (state.waterProfile === 'ro') list.push({ sev: 'warn', title: '水裡缺礦物質', text: '鈣、鎂離子會和咖啡中的風味分子結合、幫助萃取。純水沖出來會扁平。', fix: { label: '改用 SCA 標準水', apply: st => { st.waterProfile = 'sca'; } } });
     if (state.waterProfile === 'hard') list.push({ sev: 'warn', title: '鹼度太高', text: '碳酸氫根會中和咖啡的酸，讓風味變得悶鈍。', fix: { label: '改用 SCA 標準水', apply: st => { st.waterProfile = 'sca'; } } });
@@ -304,7 +306,7 @@
   }
 
   const clone = o => JSON.parse(JSON.stringify(o));
-  const KEEP = ['bean', 'process', 'roast', 'restDays', 'grinder', 'waterProfile'];
+  const KEEP = ['bean', 'process', 'roast', 'restDays', 'grinder', 'waterProfile', 'sift', 'rpm', 'beanTemp'];
   function defaults(methodId, keep) {
     const m = byId(D.METHODS, methodId);
     const st = { bean: 'yirga', process: 'washed', roast: 'light', restDays: 10, grinder: 'conical', waterProfile: 'sca' };

@@ -178,5 +178,20 @@
     return s + '</svg>';
   }
 
-  root.Charts = { controlChart, ratioLines, radar, liveChart, lineChart, grindLadder, distribution, fmtT, niceTicks, AXES };
+  // 目前這次研磨的粒徑分佈（配色跟著 LCD 面板）
+  function psdChart(m, P, o) {
+    const W = 340, H = 132, L = 8, R = 8, T = 10, B = 22, a = Math.log(20), b = Math.log(3000), X = scale(a, b, L, W - R), pts = [];
+    let mx = 0; for (let i = 0; i <= 120; i++) { const x = lerpN(a, b, i / 120), v = P.density(m, Math.exp(x)); mx = Math.max(mx, v); pts.push([x, v]); }
+    const Y = scale(0, mx * 1.08, H - B, T), line = pts.map(q => f(X(q[0])) + ',' + f(Y(q[1]))).join(' '), x100 = X(Math.log(100));
+    let s = `<svg class="chart psd-chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="粒徑分佈，中位數 ${o.d50.toFixed(0)} 微米"><defs><clipPath id="psd-f"><rect x="0" y="0" width="${f(x100)}" height="${H}"/></clipPath></defs>`;
+    s += `<rect class="p-range" x="${f(X(Math.log(o.range[0])))}" y="${T}" width="${f(X(Math.log(o.range[1])) - X(Math.log(o.range[0])))}" height="${H - B - T}"/>`;
+    const area = `${f(X(a))},${H - B} ${line} ${f(X(b))},${H - B}`;
+    s += `<polygon class="p-area" points="${area}"/><polygon class="p-fines" clip-path="url(#psd-f)" points="${area}"/><polyline class="p-line" points="${line}"/>`;
+    s += `<line class="p-d50" x1="${f(X(Math.log(o.d50)))}" x2="${f(X(Math.log(o.d50)))}" y1="${T}" y2="${H - B}"/>`;
+    [30, 100, 300, 1000].forEach(v => { s += `<text class="p-tick" x="${f(X(Math.log(v)))}" y="${H - 6}" text-anchor="middle">${v}</text>`; });
+    return s + `<text class="p-tick" x="${W - R}" y="${H - 6}" text-anchor="end">µm</text></svg>`;
+  }
+  const lerpN = (a, b, k) => a + (b - a) * k;
+
+  root.Charts = { psdChart, controlChart, ratioLines, radar, liveChart, lineChart, grindLadder, distribution, fmtT, niceTicks, AXES };
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -8,7 +8,8 @@
   const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
   const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const LS = 'brewlab.state.v1', LS_THEME = 'brewlab.theme', LS_3D = 'brewlab.3d';
-  const GEAR_IMG = ['cone', 'chemex', 'siphon'];  // 已有 Blender 算圖（img/gear/<draw>.webp）的器具
+  const GEAR_IMG = ['cone', 'origami', 'flat', 'chemex', 'clever', 'press', 'aero', 'siphon', 'jar', 'espresso', 'moka', 'cezve', 'phin', 'tower'];  // 已有 Blender 算圖（img/gear/<draw>.webp）的器具
+  const OIL = { xlight: 0.72, light: 0.68, mlight: 0.6, medium: 0.52, mdark: 0.42, dark: 0.3, xdark: 0.24 };  // 豆子表面粗糙度：越深焙越出油、越亮
   const store = {
     get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } },
     set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* 無痕模式等情況 */ } }
@@ -22,6 +23,7 @@
   let current = null, snap = null, anim = null, liveX = null, maxDrain = 1;
   let speed = 1, lastT = 0;
   let use3d = store.get(LS_3D) !== false;
+  let stageView = 'brew', grounds = null, groundKey = null, drainPeak = [];
   const brews = [];
   let histN = 0;
 
@@ -97,6 +99,11 @@
     h += field('grind', '研磨（顆粒中位數）', m.id === 'turkish' ? 60 : 150, 1600, 10, 'µm', state.grind,
       `這個方法常見 ${gr[0]}–${gr[1]} µm${state.grindSplit ? '・目前是雙研磨配方（整體平移）' : ''}`);
     h += select('grinder', '磨豆機', D.GRINDER_INFO.map(g => [g.id, g.name]), state.grinder) + `<div class="field-hint sel-hint">${esc(byId(D.GRINDER_INFO, state.grinder).desc)}</div>`;
+    h += `<details class="grind-more" ${grindMoreOpen || state.sift && state.sift !== 'none' || state.rpm && state.rpm !== 'std' || state.beanTemp === 'frozen' ? 'open' : ''}><summary>研磨細節</summary>`
+      + seg('sift', '篩粉', [['none', '不篩'], ['fines', '篩掉細粉'], ['both', '去細粉＋粗粒']], state.sift || 'none')
+      + seg('rpm', '研磨轉速', [['low', '慢'], ['std', '標準'], ['high', '快']], state.rpm || 'std')
+      + seg('beanTemp', '豆子溫度', [['room', '室溫'], ['frozen', '冷凍後研磨']], state.beanTemp || 'room')
+      + '<p class="hint">篩粉影響最大，轉速與冷凍只有小幅差異。粉量以篩完後的重量計。</p></details>';
     h += select('waterProfile', '水質', D.WATER_INFO.map(w => [w.id, w.name]), state.waterProfile) + `<div class="field-hint sel-hint">${esc(byId(D.WATER_INFO, state.waterProfile).spec)}・${esc(byId(D.WATER_INFO, state.waterProfile).desc)}</div>`;
     h += '</section>';
     // 6 方法專屬
@@ -105,6 +112,7 @@
     updateRatioNote();
   }
 
+  let grindMoreOpen = false;
   function methodSectionTitle(m) {
     if (m.family === 'perc' && m.id !== 'colddrip' || m.id === 'switch') return '注水節奏';
     if (m.family === 'espresso') return '萃取設定';
@@ -244,6 +252,7 @@
     const b = e.target.closest('button, a[data-goto]');
     if (!b) return;
     if (b.dataset.goto) { e.preventDefault(); showView(b.dataset.goto, true); if (b.dataset.focus) focusRecipe(b.dataset.focus); return; }
+    if (b.dataset.seg) grindMoreOpen = !!$('.grind-more[open]');
     if (b.dataset.process) { state.process = b.dataset.process; touched(); renderPanel(); recompute(); }
     else if (b.dataset.roast) {
       state.roast = b.dataset.roast; touched();
@@ -317,9 +326,21 @@
     current = B.run(snap);
     const sm = current.sim.samples;
     maxDrain = Math.max(8, ...sm.map(p => p.drainable || 0));
+    let pk = 0; drainPeak = sm.map(p => (pk = Math.max(pk, p.drainable || 0)));
+    const oldKey = grounds && grounds.key; grounds = groundsInfo(snap);
+    if (oldKey !== grounds.key && window.Stage3D && window.Stage3D.ready) window.Stage3D.setGrind(0, false);
     store.set(LS, state);
     renderStageStatic();
     renderResults();
+  }
+
+  // 這次研磨的粉：給 3D 與粒徑面板用，和引擎吃同一份 grindProfile
+  function groundsInfo(st) {
+    const cfg = current.cfg, r = byId(D.ROAST_INFO, st.roast), q = E.grindProfile(cfg);
+    const g = { dose: st.dose, parts: q.parts, dMean: q.dMean, fines: q.fines, spread: q.spread, grinder: st.grinder, rpm: st.rpm || 'std', sift: st.sift || 'none',
+      roast: st.roast, process: st.process, color: r.color, oil: OIL[st.roast] || 0.55, co2: current.sim.result.co2 };
+    g.key = JSON.stringify([g.dose, g.parts, g.fines, g.spread, g.grinder, g.rpm, g.roast, g.process]);
+    return g;
   }
 
   function methodLabel(st) {
@@ -379,6 +400,12 @@
       flow: !end && flowRate > 0.02, flowRate, valveOpen: s.valveOpen,
       prog: t / res.time, bloom: !end && s.poured > 0 && s.poured < 2.6 * snap.dose && t < 50
     };
+    // 3D 用的實際數量
+    const nextPour = (snap.schedule || []).find(p => p.t > t), firstEnd = snap.schedule && snap.schedule[1] ? snap.schedule[1].t : 45;
+    const stirs = (current.cfg.events || []).filter(e => e.type !== 'valve');
+    Object.assign(ds, { g: grounds, end, still: !anim, T: s.T, waterG: snap.water || 0, cupG: s.cup, cupTotal: res.beverage, drain: s.drainable || 0, drainMax: maxDrain, drainPeak: drainPeak[i] || 0,
+      bloomK: ds.bloom ? t / firstEnd : 0, stir: !end && stirs.some(e => t >= e.t && t < e.t + 8), label: '' });
+    ds.kettleOn = !end && (ds.pour || !!(nextPour && ['perc', 'valve'].includes(fam) && nextPour.t - t < 3));
     if (fam === 'immersion') {
       ds.fillFrac = clamp(s.poured / snap.water, 0, 1);
       ds.released = released; ds.releaseProg = released ? clamp((t - rel) / Math.max(1, res.time - rel), 0, 1) : 0;
@@ -396,6 +423,9 @@
     if (m.id === 'turkish') { ds.T = s.T; ds.heating = !end && s.T > pv.T + 0.005; ds.done = end; ds.cupFrac = end ? 1 : 0; ds.tds = res.tds; }
     if (m.id === 'phin') ds.milk = snap.milk;
     if (m.id === 'colddrip') { ds.boilerFrac = 1 - s.poured / snap.water; ds.pour = !end && s.inRate > 0; }
+    if (m.draw === 'clever') ds.label = s.valveOpen ? '閥門開・過濾中' : '閥門關・浸泡中';
+    if (m.id === 'coldbrew') ds.label = ds.hoursLabel + (ds.fridge ? '・冷藏 5°C' : '');
+    if (fam === 'espresso') ds.label = ds.pressure.toFixed(1) + ' bar';
     lastT = t;
     renderArt(m.draw, ds);
     // 讀數
@@ -411,15 +441,56 @@
     $('#tl-now').textContent = fmtT;
   }
 
-  // 器具插圖：有 3D 模型且瀏覽器跑得動就用 3D（js/stage3d.js），否則用 draw.js 的 SVG
+  // 器具插圖：瀏覽器跑得動就用 3D（js/stage3d.js），否則用 draw.js 的 SVG
+  function has3d(type) { const S3 = window.Stage3D; return !!(S3 && S3.ready && !S3.failed && S3.types.includes(type || byId(D.METHODS, snap.method).draw)); }
   function renderArt(type, ds) {
-    const S3 = window.Stage3D;
-    const has3d = !!(S3 && S3.ready && !S3.failed && S3.types.includes(type));
-    const on = use3d && has3d;
+    const can = has3d(type), on = use3d && can;
+    if (!on && stageView !== 'brew') stageView = 'brew';
     $('#stage-3d').hidden = !on; $('#stage-svg').hidden = on;
-    if (on) S3.update(type, ds);
+    if (on) { window.Stage3D.update(type, ds); if (window.Stage3D.view !== stageView) window.Stage3D.setMode(stageView); }
     else $('#stage-svg').innerHTML = DR.svg(type, ds, 'brewer', 'stage');
-    const b = $('#btn-3d'); b.hidden = !has3d; b.setAttribute('aria-pressed', String(on)); b.textContent = on ? '3D' : '2D';
+    const b = $('#btn-3d'); b.hidden = !can; b.setAttribute('aria-pressed', String(on)); b.textContent = on ? '3D' : '2D';
+    renderStageView(on);
+  }
+
+  /* ---------- 沖煮檯／磨豆機／粉粒特寫 ---------- */
+  let psdKey = null;
+  function renderStageView(on) {
+    $('#view-switch').hidden = !on;
+    $$('#view-switch button').forEach(x => x.setAttribute('aria-pressed', String(x.dataset.sv === stageView)));
+    const brew = stageView === 'brew';
+    $('#lcd').hidden = !brew; $('#psd').hidden = brew; $('.timeline').classList.toggle('off', !brew);
+    $('#btn-lens').hidden = !brew; $('#btn-cut').hidden = stageView === 'macro'; $('.s3-note').classList.toggle('off', !brew);
+    if (!anim) $('#btn-play').textContent = playLabel();
+    if (!brew && grounds && psdKey !== grounds.key) { psdKey = grounds.key; renderPsd(); }
+  }
+  function playLabel() { return stageView === 'grind' ? '▶ 磨豆' : '▶ 開始沖煮'; }
+  function renderPsd() {
+    const P = window.PSD, m = P.model(grounds), st = P.stats(m), gi = byId(D.GRINDER_INFO, snap.grinder), mt = byId(D.METHODS, snap.method);
+    const med = grounds.dMean, [lo, hi] = mt.grindRange, fit = med < lo ? `比${mt.name}常見範圍細` : med > hi ? `比${mt.name}常見範圍粗` : `落在${mt.name}常見範圍`;
+    const row = (k, v, u) => `<div><dt>${k}</dt><dd>${v}<small>${u}</small></dd></div>`;
+    $('#psd').innerHTML = `<div class="lcd-cap"><span>粒徑分析</span><i>${esc(gi.name)}</i></div>${C.psdChart(m, P, { range: mt.grindRange, d50: st.d50 })}
+      <dl class="lcd-row">${row('D10', st.d10.toFixed(0), 'µm')}${row('D90', st.d90.toFixed(0), 'µm')}<div class="sep"></div>${row('中位數 D50', st.d50.toFixed(0), 'µm')}${row('細粉 <100 µm', (st.below100 * 100).toFixed(1), '%')}${row('均勻度（越小越均勻）', st.span.toFixed(2), '')}${row('表面積（估算）', (st.area * snap.dose / 1e4).toFixed(2), 'm²')}</dl>
+      <p class="psd-fit">${fit}（${lo}–${hi} µm）${stageView === 'grind' ? '。刀盤間隙與顆粒為了看清楚有放大' : '。顆粒、尺與豆子都是真實比例'}</p>`;
+  }
+  function setStageView(v) {
+    if (anim) { stopAnim(); lastT = current.sim.result.time; }
+    stageView = v; psdKey = null; drawFrame(lastT);
+  }
+  // 磨豆動畫：done 之後接著沖煮（換過豆子或研磨才會自動先磨）
+  function playGrind(done) {
+    stopAnim();
+    const S3 = window.Stage3D, dur = (done ? 3600 : 7000) / speed, t0 = performance.now();
+    stageView = 'grind'; psdKey = null; drawFrame(lastT);
+    $('#stage').classList.add('playing'); $('#btn-play').textContent = '磨豆中…';
+    groundKey = grounds.key;
+    const stepFn = now => {
+      const k = clamp((now - t0) / dur, 0, 1); S3.setGrind(k, k < 1);
+      if (k < 1) { anim = requestAnimationFrame(stepFn); return; }
+      anim = null; stopAnim();
+      if (done) { stageView = 'brew'; done(); }
+    };
+    anim = requestAnimationFrame(stepFn);
   }
 
   function playDuration(tEnd, m) {
@@ -429,8 +500,15 @@
   }
   function play() {
     stopAnim();
+    const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (!still && use3d && has3d()) {
+      if (stageView === 'grind') { playGrind(null); return; }
+      if (groundKey !== grounds.key) { playGrind(play); return; }
+    }
+    if (still && stageView === 'grind') { window.Stage3D.setGrind(1, false); groundKey = grounds.key; return; }
+    stageView = 'brew';
     const m = byId(D.METHODS, snap.method), tEnd = current.sim.result.time;
-    if (matchMedia('(prefers-reduced-motion: reduce)').matches) { drawFrame(tEnd); finishBrew(); return; }
+    if (still) { drawFrame(tEnd); finishBrew(); return; }
     const dur = playDuration(tEnd, m) / speed;
     const t0 = performance.now();
     $('#stage').classList.add('playing');
@@ -448,7 +526,7 @@
     if (anim) cancelAnimationFrame(anim); anim = null;
     const st = $('#stage'); if (st) st.classList.remove('playing');
     const rs = $('#results'); if (rs) rs.classList.remove('pending');
-    const bp = $('#btn-play'); if (bp) bp.textContent = '▶ 開始沖煮';
+    const bp = $('#btn-play'); if (bp) bp.textContent = playLabel();
   }
   function finishBrew() {
     stopAnim();
@@ -635,14 +713,17 @@
     panel.addEventListener('change', onPanelChange);
     panel.addEventListener('click', onPanelClick);
     $('#results').addEventListener('click', onResultsClick);
-    $('#btn-play').addEventListener('click', () => { if (anim) { stopAnim(); drawFrame(current.sim.result.time); } else play(); });
-    $('#btn-skip').addEventListener('click', () => { drawFrame(current.sim.result.time); finishBrew(); });
+    $('#btn-play').addEventListener('click', () => { if (anim) { stopAnim(); if (stageView === 'grind') window.Stage3D.setGrind(1, false); drawFrame(current.sim.result.time); } else play(); });
+    $('#btn-skip').addEventListener('click', () => { stopAnim(); stageView = 'brew'; groundKey = grounds.key; drawFrame(current.sim.result.time); finishBrew(); });
     $('#speed').addEventListener('change', e => { speed = +e.target.value; });
     $('#btn-3d').addEventListener('click', () => { use3d = !use3d; store.set(LS_3D, use3d); if (current) drawFrame(lastT); });
+    $('#view-switch').addEventListener('click', e => { const b = e.target.closest('[data-sv]'); if (b && b.dataset.sv !== stageView) setStageView(b.dataset.sv); });
+    $('#btn-lens').addEventListener('click', () => setStageView('macro'));
+    $('#btn-cut').addEventListener('click', () => { const S3 = window.Stage3D; S3.setCut(!S3.cutOn); $('#btn-cut').setAttribute('aria-pressed', String(S3.cutOn)); });
     window.addEventListener('stage3d', () => { if (current) drawFrame(lastT); });
     $('#tl-track').addEventListener('click', e => {
       const rc = e.currentTarget.getBoundingClientRect();
-      stopAnim(); drawFrame(clamp((e.clientX - rc.left) / rc.width, 0, 1) * current.sim.result.time);
+      stopAnim(); stageView = 'brew'; drawFrame(clamp((e.clientX - rc.left) / rc.width, 0, 1) * current.sim.result.time);
     });
     $('#demo-ratio').addEventListener('input', renderCtlDemo);
     $('#demo-ey').addEventListener('input', renderCtlDemo);

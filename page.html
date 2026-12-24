@@ -65,8 +65,12 @@
           </div>
         </div>
         <div class="stage-body">
-          <div class="stage-svg"><div id="stage-svg"></div><div id="stage-3d" hidden></div></div>
-          <div class="lcd">
+          <div class="stage-svg">
+            <div id="view-switch" class="seg" role="group" aria-label="3D 視角" hidden><button type="button" class="seg-btn" data-sv="brew" aria-pressed="true">沖煮檯</button><button type="button" class="seg-btn" data-sv="grind" aria-pressed="false">磨豆機</button><button type="button" class="seg-btn" data-sv="macro" aria-pressed="false">粉粒特寫</button></div>
+            <div id="stage-svg"></div>
+            <div id="stage-3d" hidden><button id="btn-lens" type="button" aria-label="放大鏡：看粉粒特寫" title="看粉粒特寫"></button><span class="s3-note" hidden></span><button id="btn-cut" type="button" class="s3-btn" aria-pressed="true" title="切開外殼看裡面的粉層">剖面</button></div></div>
+          <div class="lcd psd" id="psd" hidden></div>
+          <div class="lcd" id="lcd">
             <div class="lcd-cap"><span>REFRACTOMETER · BREW LOG</span><i>● REC</i></div>
             <dl class="lcd-row">
               <div><dt>時間</dt><dd id="ro-time">0:00</dd></div>
@@ -161,6 +165,7 @@
           <h3>沒有磨豆機能磨出單一尺寸</h3>
           <p>實際的粉是一個分佈：主要顆粒之外，還有一群小於 100 µm 的細粉，以及少數過大的粗粒。細粉溶得極快、容易帶出苦澀，還會堵住濾紙讓下水變慢；粗粒則萃取不足。平刀分佈較集中、乾淨度高；錐刀分佈較寬，細粉多一點、口感較厚；刀片式磨豆機其實是「打碎」，粗細差距最大。</p>
           <figure class="figure"><div id="fig-dist"></div><figcaption>三種磨豆機的粒徑分佈示意（相同中位數）。刀片式同時有很多細粉和大顆粒，杯中會同時出現酸與苦。</figcaption></figure>
+          <p>想親眼看差別，到<a href="#sim" data-goto="sim">沖煮吧台</a>切到「磨豆機」或「粉粒特寫」：顆粒大小直接抽樣自目前設定的粒徑分佈，旁邊有毫米尺可以對照。D10、D50、D90 分別代表有 10%、50%、90% 的粉（以體積計）比這個尺寸小；D10 與 D90 越靠近，研磨越均勻。</p>
           <div class="note-box"><b>小技巧</b>　研磨前在豆子上噴一滴水（RDT）可以減少靜電與粉末亂飛；比賽選手也會用篩網篩掉細粉，或像 2019 冠軍杜佳寧一樣先粗磨去除銀皮再細磨。</div>
         </article>
 
@@ -357,6 +362,7 @@
             <li><b>三池動力學</b>：把可溶物分成酸與芳香（快）、糖與梅納產物（中）、苦味重分子（慢）三群，各自以一階速率溶出，總量依烘焙度 26–32%。</li>
             <li><b>溫度</b>：阿瑞尼斯方程式，三群的活化能分別為 15、28、45 kJ/mol；低溫時部分成分溶不出來（冷萃的甜與低苦）。</li>
             <li><b>研磨與細粉</b>：速率隨顆粒大小的冪次變化；磨豆機種類決定細粉比例，細粉會放大苦味並拖慢下水。</li>
+            <li><b>研磨細節</b>：篩粉、轉速與豆溫會調整細粉比例和均勻度。這些倍率是示意用的簡化值，方向參考一般實務經驗，實際幅度因磨豆機而異；維持預設就不影響結果。</li>
             <li><b>分層滲流</b>：粉層切成數層串聯，上層接觸新鮮的水、下層濃度高；流速由重力、濾紙阻力與研磨決定，濃縮則由泵壓與粉餅阻力決定。</li>
             <li><b>其他</b>：注水與攪拌的擾動、濃度差造成的驅動力、CO₂ 悶蒸、熱量散失、旁流、閥門、通道效應。</li>
           </ol>
@@ -415,10 +421,12 @@
 
 <script src="js/data.js"></script>
 <script src="js/engine.js"></script>
+<script src="js/psd.js"></script>
 <script src="js/brew.js"></script>
 <script src="js/draw.js"></script>
 <script src="js/charts.js"></script>
 <script src="js/ui.js"></script>
 <script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/" } }</script>
 <script src="js/models.js"></script>
+<script type="module" src="js/coffee3d.js"></script>
 <script type="module" src="js/stage3d.js"></script>
