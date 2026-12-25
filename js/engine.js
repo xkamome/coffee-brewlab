@@ -36,6 +36,10 @@
     conical: { fines: 0.13, spread: 0.16 },
     blade:   { fines: 0.26, spread: 0.45 }
   };
+  // 研磨細節：對細粉比例與均勻度的倍率（1＝原本的校準值，不選就不影響任何配方）
+  const SIFT = { none: { fines: 1, spread: 1 }, fines: { fines: 0.35, spread: 1 }, both: { fines: 0.35, spread: 0.6 } };
+  const RPM = { low: { fines: 0.9, spread: 0.95 }, std: { fines: 1, spread: 1 }, high: { fines: 1.12, spread: 1.08 } };
+  const BEAN_TEMP = { room: { fines: 1, spread: 1 }, frozen: { fines: 0.95, spread: 0.85 } };
   const WATERS = {
     ro:   { k: 0.86, acid: 1.10, flat: 0.35 },
     soft: { k: 0.97, acid: 1.05, flat: 0.05 },
@@ -63,6 +67,16 @@
     return { parts, tot, dTau: Math.sqrt(d2), dMean: dm };
   }
 
+  // 這次研磨的粒徑特徵：細粉比例、均勻度、有效粒徑（引擎、粒徑圖與 3D 粉粒共用）
+  function grindProfile(cfg) {
+    const base = GRINDERS[cfg.grinder] || GRINDERS.conical;
+    const mods = [SIFT[cfg.sift] || SIFT.none, RPM[cfg.rpm] || RPM.std, BEAN_TEMP[cfg.beanTemp] || BEAN_TEMP.room];
+    const eg = effectiveGrind(cfg);
+    const spread = mods.reduce((v, m) => v * m.spread, base.spread);
+    const fines = clamp(mods.reduce((v, m) => v * m.fines, base.fines) * (1 + 0.6 * clamp((700 - eg.dMean) / 600, -0.4, 1)), 0.02, 0.5);
+    return Object.assign(eg, { fines, spread });
+  }
+
   /* cfg: { method:{family,phys,kAdj}, dose, water, temp, grind, grindSplit?, grinder, waterProfile, roast, restDays,
    *        beanSol, schedule:[{t,g,temp?,dur?,style?,valve?}], events:[{t,type:'stir'|'swirl'|'valve',open?,boost?}],
    *        release?, yield?, pressure?, preinf?, prep?, heat?, hotStart?, boils?, fixedT?, estT?, maxT? } */
@@ -72,11 +86,10 @@
     const F = m.family;
     const dose = cfg.dose;
     const roast = ROASTS[cfg.roast] || ROASTS.medium;
-    const grinder = GRINDERS[cfg.grinder] || GRINDERS.conical;
     const water = WATERS[cfg.waterProfile] || WATERS.sca;
-    const eg = effectiveGrind(cfg);
+    const eg = grindProfile(cfg);
     const dT = eg.dTau;
-    const phi = clamp(grinder.fines * (1 + 0.6 * clamp((700 - eg.dMean) / 600, -0.4, 1)), 0.02, 0.5);
+    const phi = eg.fines;
     const rest = cfg.restDays == null ? 10 : cfg.restDays;
     const co2 = roast.co2 * Math.exp(-rest / 6);
 
@@ -293,7 +306,7 @@
       beverage: bev, tds: bev > 0 ? cupS / bev * 100 : 0, ey: cupS / dose * 100,
       eyTotal: (X.A + X.S + X.B) / dose * 100,
       fa: X.A / P0tot.A, fs: X.S / P0tot.S, fb: X.B / P0tot.B,
-      fines: phi, spread: grinder.spread, channel: ch, co2, restDays: rest,
+      fines: phi, spread: eg.spread, channel: ch, co2, restDays: rest,
       avgT: exSum > 0 ? tempExSum / exSum : cfg.temp, agit: agitN ? agitSum / agitN : 1,
       flowStart, poured, emax: emax * 100, maxPour, sputter
     };
@@ -301,7 +314,7 @@
     return { samples, result: res };
   }
 
-  const api = { simulate, ROASTS, GRINDERS, WATERS, POUR_AGIT, FAMILY, clamp, arr, cap, EA, K0 };
+  const api = { simulate, grindProfile, ROASTS, GRINDERS, WATERS, POUR_AGIT, FAMILY, clamp, arr, cap, EA, K0 };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.CoffeeEngine = api;
 })(typeof window !== 'undefined' ? window : globalThis);

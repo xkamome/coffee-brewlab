@@ -2,10 +2,11 @@
 const fs = require('fs');
 const path = require('path');
 const root = __dirname;
-// Blender 匯出的模型（blender/brewers.py → models/brewers.glb）轉成 base64，讓 file:// 也能載入
+const zlib = require('zlib');
+// Blender 匯出的模型（blender/brewers.py → models/brewers.glb）壓縮後轉成 base64，讓 file:// 也能載入
 const glb = path.join(root, 'models', 'brewers.glb');
 if (fs.existsSync(glb)) {
-  fs.writeFileSync(path.join(root, 'js', 'models.js'), '/* 由 build.js 從 models/brewers.glb 產生，請勿手改 */\nwindow.BREWER_GLB = "' + fs.readFileSync(glb).toString('base64') + '";\n');
+  fs.writeFileSync(path.join(root, 'js', 'models.js'), '/* 由 build.js 從 models/brewers.glb 產生，請勿手改 */\nwindow.BREWER_GLB = "' + zlib.gzipSync(fs.readFileSync(glb), { level: 9 }).toString('base64') + '";\n');
 }
 const page = fs.readFileSync(path.join(root, 'page.html'), 'utf8');
 const head = '<!doctype html>\n<html lang="zh-Hant">\n<meta charset="utf-8">\n<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">\n';
