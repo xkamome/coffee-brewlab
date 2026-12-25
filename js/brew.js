@@ -287,7 +287,7 @@
 
   function shiftGrind(st, delta) {
     const m = byId(D.METHODS, st.method);
-    const lo = m.id === 'turkish' ? 60 : 150, hi = 1600;
+    const lo = m.id === 'turkish' ? 40 : 150, hi = 1600;
     st.grind = clamp(st.grind + delta, lo, hi);
     if (st.grindSplit) st.grindSplit = st.grindSplit.map(p => Object.assign({}, p, { d: clamp(p.d + delta, lo, hi) }));
   }
