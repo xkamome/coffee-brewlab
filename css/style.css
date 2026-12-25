@@ -356,6 +356,7 @@ input[type="range"] { width: 100%; accent-color: var(--crema); margin: 2px 0; }
 .data-table th, .data-table td { border-bottom: 1px solid var(--line); padding: 8px 10px; text-align: left; vertical-align: top; }
 .data-table th { color: var(--muted); font-weight: 500; font-size: .8rem; }
 .data-table td.n { font-family: var(--font-mono); white-space: nowrap; }
+.src-table td:first-child { min-width: 5.5em; }
 .demo { display: grid; gap: 12px; }
 .demo-ctl { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px 24px; }
 .demo-out { font-size: .95rem; color: var(--fg-2); }

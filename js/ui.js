@@ -96,14 +96,14 @@
     if (m.target !== 'cold' || m.id === 'coldbrew') h += field('temp', m.id === 'coldbrew' ? '環境溫度' : m.id === 'turkish' ? '目標溫度（起泡）' : '水溫', m.id === 'coldbrew' ? 2 : 70, m.id === 'coldbrew' ? 30 : 100, 1, '°C', state.temp);
     else h += field('temp', '冰水溫度', 1, 20, 1, '°C', state.temp);
     const gr = m.grindRange;
-    h += field('grind', '研磨（顆粒中位數）', m.id === 'turkish' ? 60 : 150, 1600, 10, 'µm', state.grind,
+    h += field('grind', '研磨（顆粒中位數）', m.id === 'turkish' ? 40 : 150, 1600, 10, 'µm', state.grind,
       `這個方法常見 ${gr[0]}–${gr[1]} µm${state.grindSplit ? '・目前是雙研磨配方（整體平移）' : ''}`);
     h += select('grinder', '磨豆機', D.GRINDER_INFO.map(g => [g.id, g.name]), state.grinder) + `<div class="field-hint sel-hint">${esc(byId(D.GRINDER_INFO, state.grinder).desc)}</div>`;
     h += `<details class="grind-more" ${grindMoreOpen || state.sift && state.sift !== 'none' || state.rpm && state.rpm !== 'std' || state.beanTemp === 'frozen' ? 'open' : ''}><summary>研磨細節</summary>`
       + seg('sift', '篩粉', [['none', '不篩'], ['fines', '篩掉細粉'], ['both', '去細粉＋粗粒']], state.sift || 'none')
       + seg('rpm', '研磨轉速', [['low', '慢'], ['std', '標準'], ['high', '快']], state.rpm || 'std')
       + seg('beanTemp', '豆子溫度', [['room', '室溫'], ['frozen', '冷凍後研磨']], state.beanTemp || 'room')
-      + '<p class="hint">篩粉影響最大，轉速與冷凍只有小幅差異。粉量以篩完後的重量計。</p></details>';
+      + '<p class="hint">篩粉影響最大，冷凍讓顆粒更均勻。轉速的實測結果不一致，只給很小的差異。粉量以篩完後的重量計。</p></details>';
     h += select('waterProfile', '水質', D.WATER_INFO.map(w => [w.id, w.name]), state.waterProfile) + `<div class="field-hint sel-hint">${esc(byId(D.WATER_INFO, state.waterProfile).spec)}・${esc(byId(D.WATER_INFO, state.waterProfile).desc)}</div>`;
     h += '</section>';
     // 6 方法專屬

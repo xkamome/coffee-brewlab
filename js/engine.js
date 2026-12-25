@@ -15,20 +15,23 @@
   const CSAT = 0.32;                                       // 粉層液體濃度上限（溶質／水）
 
   const arr = (p, T) => Math.exp(-EA[p] / RG * (1 / (T + 273.15) - 1 / TREF));
-  // 低溫時部分成分溶不出來（冷萃的甜、低苦來源）
+  // 低溫時部分成分溶不出來，苦味重分子最明顯（冷萃的甜、低苦來源）。
+  // 冷萃文獻量到的 EY 約 19–20.5%，且 4–20°C 長時間浸泡的 TDS 幾乎相同，所以酸、甜兩池只打小折扣
   function cap(p, T) {
     const s = clamp((T - 15) / 75, 0, 1);
-    return p === 'A' ? 0.8 + 0.2 * s : p === 'S' ? 0.72 + 0.28 * s : 0.42 + 0.58 * s;
+    return p === 'A' ? 0.92 + 0.08 * s : p === 'S' ? 0.90 + 0.10 * s : 0.60 + 0.40 * s;
   }
 
+  // co2：剛出爐時 CO₂ 阻礙潤濕的程度，依整豆排氣量（Smrke 等 2018：淺焙約 2.5–2.8、深焙約 8.5–11.9 mg/g）排序；
+  // gasDays：排氣衰減的時間常數（天），淺焙排得少但拖得久。兩者換算成阻礙程度的幅度是估計值
   const ROASTS = {
-    xlight: { emax: 26.0, share: [0.36, 0.45, 0.19], k: 0.80, co2: 0.40 },
-    light:  { emax: 27.5, share: [0.33, 0.46, 0.21], k: 0.88, co2: 0.45 },
-    mlight: { emax: 28.5, share: [0.30, 0.47, 0.23], k: 0.95, co2: 0.50 },
-    medium: { emax: 29.5, share: [0.26, 0.48, 0.26], k: 1.00, co2: 0.55 },
-    mdark:  { emax: 30.5, share: [0.22, 0.46, 0.32], k: 1.08, co2: 0.62 },
-    dark:   { emax: 31.5, share: [0.18, 0.42, 0.40], k: 1.18, co2: 0.70 },
-    xdark:  { emax: 32.0, share: [0.15, 0.37, 0.48], k: 1.25, co2: 0.72 }
+    xlight: { emax: 26.0, share: [0.36, 0.45, 0.19], k: 0.80, co2: 0.17, gasDays: 11 },
+    light:  { emax: 27.5, share: [0.33, 0.46, 0.21], k: 0.88, co2: 0.20, gasDays: 10 },
+    mlight: { emax: 28.5, share: [0.30, 0.47, 0.23], k: 0.95, co2: 0.30, gasDays: 9 },
+    medium: { emax: 29.5, share: [0.26, 0.48, 0.26], k: 1.00, co2: 0.42, gasDays: 8 },
+    mdark:  { emax: 30.5, share: [0.22, 0.46, 0.32], k: 1.08, co2: 0.56, gasDays: 7 },
+    dark:   { emax: 31.5, share: [0.18, 0.42, 0.40], k: 1.18, co2: 0.72, gasDays: 6 },
+    xdark:  { emax: 32.0, share: [0.15, 0.37, 0.48], k: 1.25, co2: 0.75, gasDays: 6 }
   };
   const GRINDERS = {
     premium: { fines: 0.06, spread: 0.07 },
@@ -38,7 +41,8 @@
   };
   // 研磨細節：對細粉比例與均勻度的倍率（1＝原本的校準值，不選就不影響任何配方）
   const SIFT = { none: { fines: 1, spread: 1 }, fines: { fines: 0.35, spread: 1 }, both: { fines: 0.35, spread: 0.6 } };
-  const RPM = { low: { fines: 0.9, spread: 0.95 }, std: { fines: 1, spread: 1 }, high: { fines: 1.12, spread: 1.08 } };
+  // 轉速：DF83V 在 300–1600 rpm 的實測是轉速越高細粉越少，但跨機種比較看不出規律，所以只給很小的幅度
+  const RPM = { low: { fines: 1.04, spread: 1 }, std: { fines: 1, spread: 1 }, high: { fines: 0.96, spread: 1 } };
   const BEAN_TEMP = { room: { fines: 1, spread: 1 }, frozen: { fines: 0.95, spread: 0.85 } };
   const WATERS = {
     ro:   { k: 0.86, acid: 1.10, flat: 0.35 },
@@ -91,7 +95,7 @@
     const dT = eg.dTau;
     const phi = eg.fines;
     const rest = cfg.restDays == null ? 10 : cfg.restDays;
-    const co2 = roast.co2 * Math.exp(-rest / 6);
+    const co2 = roast.co2 * Math.exp(-rest / roast.gasDays);
 
     const gF = {};
     POOLS.forEach(p => {
